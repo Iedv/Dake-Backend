@@ -37,4 +37,6 @@ Jackson、Lombok 和 Maven 插件版本由 Spring Boot 父 POM 统一管理。
 java -jar .\target\demo-0.0.1-SNAPSHOT.jar
 ```
 
-业务接口当前将学生数据保存到 `E:\Stu_data\`；使用注册等需要写文件的接口前，需确保此目录存在且可写。
+学生数据默认保存到运行目录下的 `./tmp/用户名.json`，目录会在启动时自动创建，并已由 Git 忽略。从 `demo` 目录启动时，数据位于 `demo/tmp/`；从其他目录启动时，相对路径也会随之改变。
+
+可通过 `application.properties` 中的 `app.data-dir` 修改存放目录，或启动时传入 `--app.data-dir=./data`。已有数据不会自动迁移；如需继续使用，请自行复制原有用户 JSON 文件到新目录。

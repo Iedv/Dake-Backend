@@ -7,15 +7,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import org.springframework.web.bind.annotation.*;
+import org.springframework.beans.factory.annotation.Value;
 
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
-import java.io.File;
+
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Paths;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
@@ -25,20 +26,22 @@ import java.util.Map;
 @RequestMapping("/api")
 public class ApiController {
 
-    private static final String DATA_DIR = "C:\\Users\\godly\\Work\\dake\\demo\\tmp";
+    private final Path dataDir;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-    public ApiController() {
+    public ApiController(@Value("${app.data-dir:./tmp}") String dataDirectory) throws IOException {
+        dataDir = Path.of(dataDirectory);
+        Files.createDirectories(dataDir);
         objectMapper.registerModule(new JavaTimeModule());
     }
 
     @PostMapping("/register")
     public Map<String, String> register(@RequestBody Student student) {
         Map<String, String> response = new HashMap<>();
-        String filePath = DATA_DIR + student.getUsername() + ".json";
+        Path filePath = dataDir.resolve(student.getUsername() + ".json");
 
-        if (Files.exists(Paths.get(filePath))) {
+        if (Files.exists(filePath)) {
             response.put("status", "error");
             response.put("message", "用户名已存在");
             return response;
@@ -51,7 +54,7 @@ public class ApiController {
         student.setQuizResults(new ArrayList<>());
 
         try {
-            objectMapper.writeValue(new File(filePath), student);
+            objectMapper.writeValue(filePath.toFile(), student);
             response.put("status", "success");
             response.put("message", "注册成功");
         } catch (IOException e) {
@@ -66,9 +69,9 @@ public class ApiController {
     @PostMapping("/login")
     public Map<String, String> login(@RequestBody Student student) {
         Map<String, String> response = new HashMap<>();
-        String filePath = DATA_DIR + student.getUsername() + ".json";
+        Path filePath = dataDir.resolve(student.getUsername() + ".json");
 
-        if (!Files.exists(Paths.get(filePath))) {
+        if (!Files.exists(filePath)) {
             response.put("status", "error");
             response.put("message", "用户名不存在");
             return response;
@@ -76,7 +79,7 @@ public class ApiController {
 
         try {
             // 读取用户数据
-            Student storedStudent = objectMapper.readValue(new File(filePath), Student.class);
+            Student storedStudent = objectMapper.readValue(filePath.toFile(), Student.class);
 
             // 检查密码是否正确
             if (storedStudent.getPassword().equals(student.getPassword())) {
@@ -99,9 +102,9 @@ public class ApiController {
     public Map<String, String> heartbeat(@RequestBody Map<String, String> request) {
         Map<String, String> response = new HashMap<>();
         String username = request.get("username");
-        String filePath = DATA_DIR + username + ".json";
+        Path filePath = dataDir.resolve(username + ".json");
 
-        if (!Files.exists(Paths.get(filePath))) {
+        if (!Files.exists(filePath)) {
             response.put("status", "error");
             response.put("message", "用户名不存在");
             return response;
@@ -109,13 +112,13 @@ public class ApiController {
 
         try {
             // 读取用户数据
-            Student student = objectMapper.readValue(new File(filePath), Student.class);
+            Student student = objectMapper.readValue(filePath.toFile(), Student.class);
 
             // 更新登录时长
             student.setLoginDuration(student.getLoginDuration() + 1);
 
             // 写回文件
-            objectMapper.writeValue(new File(filePath), student);
+            objectMapper.writeValue(filePath.toFile(), student);
 
             response.put("status", "success");
             response.put("message", "心跳包处理成功");
@@ -136,7 +139,7 @@ public class ApiController {
         String experimentId = (String) request.get("experimentId");
         String timeType = (String) request.get("timeType"); // 时间类型：startTime, endTime, hintClickTime
 
-        Path filePath = Path.of(DATA_DIR + username + ".json");
+        Path filePath = dataDir.resolve(username + ".json");
 
         if (!Files.exists(filePath)) {
             response.put("status", "error");
@@ -261,9 +264,9 @@ public class ApiController {
         Map<String, String> response = new HashMap<>();
         String username = request.get("username");
         String experimentId = request.get("experimentId");
-        String filePath = DATA_DIR + username + ".json";
+        Path filePath = dataDir.resolve(username + ".json");
 
-        if (!Files.exists(Paths.get(filePath))) {
+        if (!Files.exists(filePath)) {
             response.put("status", "error");
             response.put("message", "用户不存在");
             return response;
@@ -271,7 +274,7 @@ public class ApiController {
 
         try {
             // 读取学生数据
-            Student student = objectMapper.readValue(new File(filePath), Student.class);
+            Student student = objectMapper.readValue(filePath.toFile(), Student.class);
             List<TimingExperiment> timingExperiments = student.getTimingExperiments();
 
             // 查找对应的实验
@@ -293,7 +296,7 @@ public class ApiController {
             targetExperiment.setErrorCount(targetExperiment.getErrorCount() + 1);
 
             // 写回文件
-            objectMapper.writeValue(new File(filePath), student);
+            objectMapper.writeValue(filePath.toFile(), student);
             response.put("status", "success");
             response.put("message", "错误次数增加成功");
 
@@ -312,9 +315,9 @@ public class ApiController {
         String username = request.get("username");
         String experimentId = request.get("experimentId");
         String stepName = request.get("stepName");
-        String filePath = DATA_DIR + username + ".json";
+        Path filePath = dataDir.resolve(username + ".json");
 
-        if (!Files.exists(Paths.get(filePath))) {
+        if (!Files.exists(filePath)) {
             response.put("status", "error");
             response.put("message", "用户不存在");
             return response;
@@ -322,7 +325,7 @@ public class ApiController {
 
         try {
             // 读取学生数据
-            Student student = objectMapper.readValue(new File(filePath), Student.class);
+            Student student = objectMapper.readValue(filePath.toFile(), Student.class);
             List<TimingExperiment> timingExperiments = student.getTimingExperiments();
 
             // 查找对应的实验
@@ -347,7 +350,7 @@ public class ApiController {
             }
 
             // 写回文件
-            objectMapper.writeValue(new File(filePath), student);
+            objectMapper.writeValue(filePath.toFile(), student);
             response.put("status", "success");
             response.put("message", "步骤时间记录成功");
 

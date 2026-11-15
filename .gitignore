@@ -36,6 +36,7 @@ build/
 
 ### Additional build output ###
 /out/
+/tmp/
 *.class
 
 ### Runtime logs and JVM crash reports ###
