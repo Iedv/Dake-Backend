@@ -1,0 +1,56 @@
+HELP.md
+target/
+.maven/
+tools/apache-maven-*/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+### Additional build output ###
+/out/
+*.class
+
+### Runtime logs and JVM crash reports ###
+/logs/
+*.log
+hs_err_pid*
+replay_pid*
+
+### Local environment settings ###
+.env
+.env.*
+!.env.example
+!.env.sample
+
+### OS metadata ###
+.DS_Store
+Thumbs.db
+Desktop.ini
