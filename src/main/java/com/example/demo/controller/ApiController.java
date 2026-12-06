@@ -26,6 +26,9 @@ import java.util.Map;
 @RequestMapping("/api")
 public class ApiController {
 
+    private static final String EXPERIMENT_TWO = "检测端口扫描攻击";
+    private static final String EXPERIMENT_TWO_STEP = "tcp S";
+
     private final Path dataDir;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -37,7 +40,7 @@ public class ApiController {
     }
 
     @PostMapping("/register")
-    public Map<String, String> register(@RequestBody Student student) {
+    public synchronized Map<String, String> register(@RequestBody Student student) {
         Map<String, String> response = new HashMap<>();
         Path filePath = dataDir.resolve(student.getUsername() + ".json");
 
@@ -67,7 +70,7 @@ public class ApiController {
     }
 
     @PostMapping("/login")
-    public Map<String, String> login(@RequestBody Student student) {
+    public synchronized Map<String, String> login(@RequestBody Student student) {
         Map<String, String> response = new HashMap<>();
         Path filePath = dataDir.resolve(student.getUsername() + ".json");
 
@@ -99,7 +102,7 @@ public class ApiController {
     }
 
     @PostMapping("/heartbeat")
-    public Map<String, String> heartbeat(@RequestBody Map<String, String> request) {
+    public synchronized Map<String, String> heartbeat(@RequestBody Map<String, String> request) {
         Map<String, String> response = new HashMap<>();
         String username = request.get("username");
         Path filePath = dataDir.resolve(username + ".json");
@@ -132,7 +135,7 @@ public class ApiController {
     }
 
     @PostMapping("/record-experiment-time")
-    public Map<String, String> recordExperimentTime(@RequestBody Map<String, Object> request) {
+    public synchronized Map<String, String> recordExperimentTime(@RequestBody Map<String, Object> request) {
         Map<String, String> response = new HashMap<>();
         String username = (String) request.get("username");
         String experimentType = (String) request.get("experimentType");
@@ -151,6 +154,11 @@ public class ApiController {
             // 读取学生数据
             Student student = objectMapper.readValue(filePath.toFile(), Student.class);
 
+            if (EXPERIMENT_TWO.equals(experimentId)) {
+                String error = validateExperimentTwoTime(student, experimentType, timeType);
+                if (error != null) return errorResponse(error);
+            }
+
             // 根据实验类型分别处理
             if ("timing".equals(experimentType)) {
                 handleTimingExperimentTime(student.getTimingExperiments(), experimentId, timeType);
@@ -166,6 +174,9 @@ public class ApiController {
             objectMapper.writeValue(filePath.toFile(), student);
             response.put("status", "success");
             response.put("message", "时间记录成功");
+            if (EXPERIMENT_TWO.equals(experimentId)) {
+                response.put("experimentState", experimentTwoState(findExperimentTwo(student)));
+            }
         } catch (IOException e) {
             response.put("status", "error");
             response.put("message", "文件读取或写入失败");
@@ -260,7 +271,7 @@ public class ApiController {
 
 
     @PostMapping("/addErrorCount")
-    public Map<String, String> incrementErrorCount(@RequestBody Map<String, String> request) {
+    public synchronized Map<String, String> incrementErrorCount(@RequestBody Map<String, String> request) {
         Map<String, String> response = new HashMap<>();
         String username = request.get("username");
         String experimentId = request.get("experimentId");
@@ -292,6 +303,13 @@ public class ApiController {
                 return response;
             }
 
+            if (EXPERIMENT_TWO.equals(experimentId)) {
+                String error = activeExperimentTwoError(targetExperiment);
+                if (error != null) return errorResponse(error);
+                if (!hasExperimentTwoDetection(targetExperiment))
+                    return errorResponse("请先完成并保存一次有效检测，再提交答案");
+            }
+
             // 增加错误次数
             targetExperiment.setErrorCount(targetExperiment.getErrorCount() + 1);
 
@@ -310,7 +328,7 @@ public class ApiController {
     }
 
     @PostMapping("/record-step-time")
-    public Map<String, String> recordStepTime(@RequestBody Map<String, String> request) {
+    public synchronized Map<String, String> recordStepTime(@RequestBody Map<String, String> request) {
         Map<String, String> response = new HashMap<>();
         String username = request.get("username");
         String experimentId = request.get("experimentId");
@@ -343,6 +361,12 @@ public class ApiController {
                 return response;
             }
 
+            if (EXPERIMENT_TWO.equals(experimentId)) {
+                String error = activeExperimentTwoError(targetExperiment);
+                if (error != null) return errorResponse(error);
+                if (!EXPERIMENT_TWO_STEP.equals(stepName)) return errorResponse("实验二的检测步骤无效");
+            }
+
             // 检查步骤名是否已经存在
             if (!targetExperiment.getSteps().containsKey(stepName)) {
                 // 如果步骤名不存在，则记录当前时间
@@ -361,5 +385,49 @@ public class ApiController {
         }
 
         return response;
+    }
+
+    private TimingExperiment findExperimentTwo(Student student) {
+        return student.getTimingExperiments().stream()
+                .filter(experiment -> EXPERIMENT_TWO.equals(experiment.getExperimentId()))
+                .findFirst().orElse(null);
+    }
+
+    private boolean hasExperimentTwoDetection(TimingExperiment experiment) {
+        return experiment.getSteps() != null && experiment.getSteps().get(EXPERIMENT_TWO_STEP) != null;
+    }
+
+    private String activeExperimentTwoError(TimingExperiment experiment) {
+        if (experiment == null || experiment.getStartTime() == null) return "请先开始实验二";
+        if (experiment.getEndTime() != null) return "实验二已完成，不能修改完成记录";
+        return null;
+    }
+
+    private String validateExperimentTwoTime(Student student, String type, String timeType) {
+        if (!"timing".equals(type)) return "实验二只接受计时实验记录";
+        if (!"startTime".equals(timeType) && !"endTime".equals(timeType) && !"hintClickTime".equals(timeType))
+            return "实验二的时间类型无效";
+        TimingExperiment experiment = findExperimentTwo(student);
+        if ("startTime".equals(timeType)) {
+            if (experiment != null && experiment.getEndTime() != null
+                    && (experiment.getStartTime() == null || !hasExperimentTwoDetection(experiment)))
+                return "已有实验二记录不完整，请联系管理员核对";
+            return null;
+        }
+        if (experiment == null || experiment.getStartTime() == null) return "请先开始实验二";
+        if ("endTime".equals(timeType)) {
+            // Repeated completion after a lost response is idempotent.
+            return hasExperimentTwoDetection(experiment) ? null : "请先完成并保存一次有效检测";
+        }
+        return activeExperimentTwoError(experiment);
+    }
+
+    private String experimentTwoState(TimingExperiment experiment) {
+        if (experiment.getEndTime() != null) return "completed";
+        return hasExperimentTwoDetection(experiment) ? "detected" : "started";
+    }
+
+    private Map<String, String> errorResponse(String message) {
+        return Map.of("status", "error", "message", message);
     }
 }
