@@ -3,7 +3,6 @@ package com.example.demo.controller;
 import com.example.demo.entity.InputData;
 import org.springframework.web.bind.annotation.*;
 
-@CrossOrigin(origins = "http://localhost:1557")
 @RestController
 @RequestMapping("/api")
 public class HelloController {

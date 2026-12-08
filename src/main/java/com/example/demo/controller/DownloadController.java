@@ -1,26 +1,39 @@
 package com.example.demo.controller;
 
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.core.io.Resource;
+import com.example.demo.service.ExcelExportService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
-@CrossOrigin(origins = "*")
+import java.nio.charset.StandardCharsets;
+
 @RestController
+@RequiredArgsConstructor
 public class DownloadController {
 
-    // 1. 静态文件下载（提前准备好Excel文件放在resources目录下）
+    private static final MediaType XLSX = MediaType.parseMediaType(
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    );
+
+    private final ExcelExportService excelExportService;
+
     @GetMapping("/download/excel")
-    public ResponseEntity<Resource> downloadStaticExcel() throws IOException {
-        ClassPathResource file = new ClassPathResource("static/实验数据.xlsx");
+    public ResponseEntity<byte[]> downloadExcel() throws IOException {
+        byte[] content = excelExportService.export();
+
+        String disposition = ContentDisposition.attachment()
+            .filename("实验数据.xlsx", StandardCharsets.UTF_8)
+            .build()
+            .toString();
+
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=example.xlsx")
-                .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                .body(file);
+            .header(HttpHeaders.CONTENT_DISPOSITION, disposition)
+            .contentType(XLSX)
+            .body(content);
     }
 }
