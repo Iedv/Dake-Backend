@@ -1,30 +1,36 @@
 package com.example.demo;
 
-import com.example.demo.controller.ApiController;
-import com.example.demo.entity.Student;
+import com.example.demo.dto.LoginRequest;
+import com.example.demo.dto.RegisterRequest;
+import com.example.demo.exception.BusinessException;
+import com.example.demo.repository.StudentRepository;
+import com.example.demo.service.StudentService;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import static org.junit.jupiter.api.Assertions.*;
-
+@SpringBootTest
+@Transactional
 class StudentDataStorageTests {
-    @TempDir
-    Path temporaryDirectory;
+
+    @Autowired
+    private StudentService studentService;
+
+    @Autowired
+    private StudentRepository studentRepository;
 
     @Test
-    void createsDataDirectoryAndReadsRegisteredStudent() throws Exception {
-        Path dataDirectory = temporaryDirectory.resolve("nested/students");
-        ApiController controller = new ApiController(dataDirectory.toString());
-        Student student = new Student();
-        student.setUsername("storage-test");
-        student.setPassword("test-password");
+    void persistsAndAuthenticatesRegisteredStudent() {
+        RegisterRequest register = new RegisterRequest("storage-test", "test-password");
+        studentService.register(register);
 
-        assertEquals("success", controller.register(student).get("status"));
-        assertTrue(Files.isRegularFile(dataDirectory.resolve("storage-test.json")));
-        assertEquals("success", controller.login(student).get("status"));
-        assertEquals("error", controller.register(student).get("status"));
+        assertTrue(studentRepository.existsById("storage-test"));
+        assertDoesNotThrow(() -> studentService.login(new LoginRequest("storage-test", "test-password")));
+        assertThrows(BusinessException.class, () -> studentService.register(register));
     }
 }
