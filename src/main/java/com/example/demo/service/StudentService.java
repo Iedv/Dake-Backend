@@ -18,6 +18,7 @@ public class StudentService {
 
     private final StudentRepository studentRepository;
     private final PasswordService passwordService;
+    private final MonitorService monitorService;
 
     @Transactional
     public void register(RegisterRequest request) {
@@ -63,5 +64,7 @@ public class StudentService {
         if (updated == 0) {
             throw new BusinessException("用户名不存在");
         }
+        // 实时监控：记录本次心跳（内存态，不影响数据库写入）
+        monitorService.recordHeartbeat(username);
     }
 }

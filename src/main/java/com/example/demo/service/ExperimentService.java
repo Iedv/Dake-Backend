@@ -24,6 +24,7 @@ public class ExperimentService {
 
     private final StudentRepository studentRepository;
     private final TimingExperimentRepository timingExperimentRepository;
+    private final MonitorService monitorService;
 
     @Transactional
     public String recordExperimentTime(ExperimentTimeRequest request) {
@@ -55,6 +56,8 @@ public class ExperimentService {
             }
         }
         experiment.setErrorCount(experiment.getErrorCount() + 1);
+        // 实时监控：记录一次错误警报（内存态，不影响数据库写入）
+        monitorService.recordError(experimentId);
     }
 
     @Transactional

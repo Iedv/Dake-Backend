@@ -72,9 +72,12 @@ Spring Boot 3.4.3 + Java 17 + Spring Data JPA + H2 文件数据库（可选切�
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | POST | `/api/record-quiz-result` | 记录一道题的答题结果 |
+| POST | `/api/submit-quiz` | 服务端判题（本次新增） |
 | POST | `/api/submit-score` | 提交评分实验分数，自动计算排名 |
+| GET | `/api/leaderboard` | 排行榜（本次新增） |
 | GET | `/api/admin/students` | 学生汇总列表 |
 | GET | `/api/admin/students/{username}` | 单个学生详情 |
+| GET | `/api/admin/dashboard` | 综合数据大屏（本次新增，需 X-Admin-Token） |
 | GET | `/download/excel` | 用数据库真实数据生成 Excel |
 
 答题结果请求体：
@@ -108,6 +111,57 @@ Spring Boot 3.4.3 + Java 17 + Spring Data JPA + H2 文件数据库（可选切�
 排名规则：分数从高到低，同分并列（例如 100、100、90 的排名是 1、1、3）。
 
 排名计算在单个应用实例内串行执行。如果以后部署多个后端实例，需要改成数据库锁或 Redis 分布式锁。
+
+### 服务端判题、排行榜与监控大屏（本次新增）
+
+原有 6 个接口和阶段 3 的接口**行为完全没变**，下面是纯新增能力。
+
+**服务端判题 `POST /api/submit-quiz`**
+
+客户端只提交答案，对错由后端按题库判定，并按 `record-quiz-result` 的方式把答题结果落库。请求/返回：
+
+```json
+{"username":"student1","questionId":1,"answer":"不要点击陌生链接"}
+```
+
+```json
+{"status":"success","message":"回答正确","isCorrect":true}
+```
+
+题库中不存在的题目返回 `{"status":"error","message":"题目不存在"}`。题库在 `application.properties` 配置，留空时使用内置示例题库：
+
+```properties
+app.quiz-answers.1=不要点击陌生链接
+app.quiz-answers.2=定期更新系统补丁
+```
+
+> 部署时请把示例题库替换成真实题目；答案只在后端保存，不再由客户端上报。
+
+**排行榜 `GET /api/leaderboard?limit=10`**
+
+按“各评分实验分数之和”降序，同分并列（1、1、3 规则），默认前 10 名，`limit` 上限 100。返回：
+
+```json
+{"status":"success","data":[{"rank":1,"username":"student1","score":110}]}
+```
+
+**综合数据大屏 `GET /api/admin/dashboard`**
+
+合并实时指标与历史统计，受既有的 `X-Admin-Token` 拦截器保护：
+
+```json
+{
+  "status": "success",
+  "onlineUsers": 3,
+  "totalHeartbeats": 57,
+  "totalRegistered": 12,
+  "averageScore": 82.5,
+  "topStudent": "student1 (110分)",
+  "errorAlerts": {"检测端口扫描攻击": 4}
+}
+```
+
+`onlineUsers` 为最近 1 分钟内有心跳的人数，`totalHeartbeats` 为进程内累计心跳次数，`errorAlerts` 为各实验的累计错误次数。这三项是**内存态实时指标**，进程重启后会清空；历史数据仍来自数据库（登录时长、评分、错误次数等已照常落库）。
 
 ### 管理端令牌
 
